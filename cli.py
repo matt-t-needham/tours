@@ -64,7 +64,7 @@ def plex_sync(mbids, limit):
 @cli.command("jambase-sync")
 @click.option("--metros", default=None, help="Override JAMBASE_METRO_IDS.")
 def jambase_sync(metros):
-    """Full pull of every event in the configured metros (~45 calls)."""
+    """Full pull of every event in the configured metros (~31 calls)."""
     conn = _conn()
     if jambase.refresh_quota(conn) is None:
         log.warning("quota endpoint unavailable, guarding on the local estimate")
@@ -92,7 +92,7 @@ def jambase_sync(metros):
 def quota_cmd():
     """Check JamBase usage (free call). Exits 1 if JamBase is charging."""
     conn = _conn()
-    if jambase.refresh_quota(conn) is None:
+    if jambase.refresh_quota(conn, retry_waits=jambase.QUOTA_RETRY_WAITS) is None:
         raise click.ClickException("quota endpoint unavailable")
     q = jambase.quota(conn)
     click.echo(f"quota: {q['plan']} {q['used']}/{q['quota']} "
