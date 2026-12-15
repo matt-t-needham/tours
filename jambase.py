@@ -29,6 +29,10 @@ import db
 
 log = logging.getLogger("tour_tracker.jambase")
 
+# Waits between attempts for the unattended quota check, long enough to outlast
+# a brief DNS or network blip.
+QUOTA_RETRY_WAITS = (15, 45)
+
 # Anything matching this is redacted before a params dict reaches `api_call`.
 # The key travels in the Authorization header, not in params, so this is
 # defence in depth rather than the primary control.
@@ -168,12 +172,15 @@ def charge_warnings(reading: dict) -> list[str]:
     return out
 
 
-def refresh_quota(conn, api_key: str | None = None, http: httpx.Client | None = None) -> dict | None:
+def refresh_quota(conn, api_key: str | None = None, http: httpx.Client | None = None,
+                  retry_waits: tuple[int, ...] = ()) -> dict | None:
     """Fetch /v3/quota (free — it does not count against the quota).
 
     Not logged to `api_call`, for the same reason. Returns the stored reading,
     or None when the endpoint is unavailable; the guard then falls back to the
-    local estimate.
+    local estimate. `retry_waits` retries after each wait (seconds) when JamBase
+    can't be reached at all; the default is one attempt, because page requests
+    wait on this.
     """
     api_key = api_key if api_key is not None else config.JAMBASE_API_KEY
     if not api_key:
@@ -181,10 +188,18 @@ def refresh_quota(conn, api_key: str | None = None, http: httpx.Client | None = 
     own = http is None
     http = http or httpx.Client(timeout=config.HTTP_TIMEOUT)
     try:
-        resp = http.get(
-            f"{config.JAMBASE_BASE_URL}/quota",
-            headers={"Authorization": f"Bearer {api_key}"},
-        )
+        for wait in (*retry_waits, None):
+            try:
+                resp = http.get(
+                    f"{config.JAMBASE_BASE_URL}/quota",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                )
+                break
+            except httpx.TransportError as exc:
+                if wait is None:
+                    raise
+                log.warning("quota endpoint unreachable, retrying in %ss: %s", wait, exc)
+                time.sleep(wait)
         if resp.status_code != 200:
             log.warning("quota endpoint returned %s: %s", resp.status_code, resp.text[:200])
             return None
