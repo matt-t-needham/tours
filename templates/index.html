@@ -4,152 +4,118 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
+<link rel="stylesheet" href="https://bix.computer/bix.css?v=kit1">
 <link rel="icon" type="image/svg+xml" href="https://bix.computer/favicon.svg">
 <style>
-  /* Catppuccin Mocha — the palette bix-ai and the blog already use. */
-  :root {
-    --bg:#1e1e2e; --mantle:#181825; --surface0:#313244; --surface1:#45475a;
-    --surface2:#585b70; --overlay0:#6c7086; --overlay1:#7f849c;
-    --text:#cdd6f4; --subtext:#a6adc8; --blue:#89b4fa; --mauve:#cba6f7;
-    --peach:#fab387; --green:#a6e3a1; --yellow:#f9e2af; --red:#f38ba8;
-  }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--text); padding:0 16px 64px;
-         font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
-         -webkit-font-smoothing:antialiased; }
-  .wrap { max-width:960px; margin:0 auto; }
+  /* Page-local pieces on top of the bix page kit; tokens only, with fallbacks. */
+  body { margin:0; background:var(--bix-bg, #1e1e2e); color:var(--bix-text, #cdd6f4);
+         font:15px/1.55 var(--bix-sans, "Helvetica Neue", Helvetica, Arial, sans-serif); }
   a { color:inherit; }
+  .lede { color:var(--bix-text-soft, #a6adc8); margin:0; }
+  .status { color:var(--bix-text-faint, #6c7086); font-size:0.85rem; margin:6px 0 0; }
+  .status a { color:var(--bix-text-muted, #7f849c); text-decoration:none; }
+  .status a:hover { color:var(--bix-text, #cdd6f4); }
 
-  header { padding:30px 0 6px; }
-  h1 { font-size:20px; font-weight:650; letter-spacing:-.01em; }
-  .lede { color:var(--subtext); font-size:13px; margin-top:4px; }
-  .status { color:var(--overlay0); font-size:12px; margin-top:8px; }
-  .status a { color:var(--overlay1); text-decoration:none;
-              border-bottom:1px solid transparent; }
-  .status a:hover { color:var(--text); border-bottom-color:var(--surface2); }
+  /* Region tabs: the fixed regions, then saved trip regions, on one underline. */
+  .regions { display:flex; gap:20px; margin-top:20px; border-bottom:1px solid var(--bix-border, #313244);
+             overflow-x:auto; }
+  .regions .bix-tabs { border-bottom:0; overflow:visible; flex:none; }
+  .regions .bix-tabs:empty { display:none; }
+  .bix-tabs > [aria-pressed="true"] { color:var(--bix-text, #cdd6f4); border-bottom-color:var(--bix-accent, #fab387); }
+  .cnt { color:var(--bix-text-faint, #6c7086); font-size:0.8em; margin-left:0.35em; }
+  .sortbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0 4px; }
+  .sortbar .bix-label { margin-right:4px; }
+  #stabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .bix-button.ghost[aria-pressed="true"] { background:var(--bix-surface, #313244); border-color:var(--bix-surface, #313244); }
+  .bix-button.ghost[aria-pressed="false"] { color:var(--bix-text-soft, #a6adc8); }
 
-  .bar { display:flex; gap:20px; flex-wrap:wrap; align-items:center;
-         margin:18px 0 4px; padding-bottom:14px;
-         border-bottom:1px solid var(--surface0); }
-  .grp { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .grp > .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.07em;
-                color:var(--overlay1); margin-right:2px; }
-  .btn { background:none; border:1px solid var(--surface0); color:var(--subtext);
-         border-radius:6px; padding:5px 11px; font-size:12.5px; cursor:pointer;
-         font-family:inherit; }
-  .btn:hover { border-color:var(--surface2); color:var(--text); }
-  .btn[aria-pressed="true"] { background:var(--surface0); color:var(--text);
-                              border-color:var(--surface1); }
-  .cnt { color:var(--overlay0); font-size:11px; margin-left:3px; }
-  .btn[aria-pressed="true"] .cnt { color:var(--subtext); }
+  .bix-notice { margin:16px 0; }
+  .bix-notice a { color:var(--bix-text, #cdd6f4); text-decoration-color:var(--bix-accent, #fab387); text-underline-offset:0.18em; }
 
-  .note { border:1px solid var(--surface0); border-left:3px solid var(--peach);
-          background:var(--mantle); padding:10px 14px; border-radius:6px;
-          margin:16px 0; font-size:13px; }
-  .note a { color:var(--peach); }
-  .note.warn { border-left-color:var(--red); }
-
-  table { width:100%; border-collapse:collapse; font-size:13.5px;
-          table-layout:fixed; margin-top:6px; }
-  th { text-align:left; font-size:10px; text-transform:uppercase;
-       letter-spacing:.09em; color:var(--overlay0); font-weight:500;
-       padding:0 14px 8px 0; border-bottom:1px solid var(--surface1);
-       white-space:nowrap; }
-  th.c-when { width:144px; } th.c-art { width:23%; }
-  th.c-role { width:222px; } th.c-act { width:104px; }
-  td { padding:8px 14px 8px 0; border-bottom:1px solid rgba(49,50,68,.4);
-       vertical-align:middle; overflow:hidden; text-overflow:ellipsis;
-       white-space:nowrap; }
-  td.dt { color:var(--overlay1); font-size:12px; }
-  td.nm { font-weight:600; }
-  td.c { color:var(--subtext); }
-  td.c .city { color:var(--overlay0); }
-  .grprow td { font-size:10.5px; text-transform:uppercase; letter-spacing:.11em;
-               color:var(--overlay0); padding:26px 0 7px; border-bottom:none; }
-  tbody tr.grprow:first-child td { padding-top:10px; }
-
-  .tag { font-size:10px; letter-spacing:.06em; text-transform:uppercase;
-         padding:2px 7px; border-radius:4px; display:inline-block; }
-  .tag.headline { color:var(--blue);     background:rgba(137,180,250,.12); }
-  .tag.support  { color:var(--overlay1); background:rgba(108,112,134,.18); }
-  .tag.festival { color:var(--mauve);    background:rgba(203,166,247,.13); }
-  .det { color:var(--subtext); font-size:12px; }
-  .more { color:var(--overlay0); font-size:11.5px; cursor:help;
-          border-bottom:1px dotted var(--surface2); }
-  .more:hover, .more:focus { color:var(--peach); border-bottom-color:var(--peach);
-                             outline:none; }
-  .lnk { font-size:12px; text-decoration:none; white-space:nowrap;
-         border-bottom:1px solid transparent; color:var(--green); }
-  .lnk:hover { border-bottom-color:var(--green); }
-  /* A bare venue homepage is not an event page — don't dress it as one. */
-  .lnk.weak { color:var(--overlay1); }
-  .lnk.weak:hover { color:var(--text); border-bottom-color:var(--surface2); }
-  .past { opacity:.4; }
-  .cancelled td.nm { text-decoration:line-through; }
-  .badge { font-size:10px; padding:1px 6px; border-radius:4px; margin-left:6px;
-           background:var(--surface0); color:var(--subtext); }
-  .badge.new { color:var(--peach); background:rgba(250,179,135,.12); }
-  .badge.bad { color:var(--red); background:rgba(243,139,168,.12); }
-
-  #pop { position:absolute; z-index:50; background:var(--mantle);
-         border:1px solid var(--surface1); border-radius:8px; padding:10px 12px;
-         box-shadow:0 8px 24px rgba(0,0,0,.45); font-size:12.5px;
-         pointer-events:none; max-width:340px; }
-  #pop .ph { font-size:10px; text-transform:uppercase; letter-spacing:.09em;
-             color:var(--overlay0); margin-bottom:7px; }
-  #pop .pr { display:grid; grid-template-columns:82px 1fr; gap:10px;
-             padding:3px 0; white-space:nowrap; }
-  #pop .pd { color:var(--peach); }
-  #pop .pv { color:var(--subtext); overflow:hidden; text-overflow:ellipsis; }
-  #pop .pc { color:var(--overlay0); }
-
-  .sep { width:1px; align-self:stretch; background:var(--surface0); margin:0 4px; }
-  .badge.maybe { color:var(--yellow); background:rgba(249,226,175,.12); }
+  #tripform { display:none; margin:16px 0; }
+  #tripform.open { display:block; }
+  #tripform form { display:flex; gap:0 12px; flex-wrap:wrap; align-items:end; }
+  #tripform .bix-field { margin-bottom:12px; }
+  #tripform .place { flex:1 1 200px; } #tripform .day { flex:1 1 150px; } #tripform .miles { flex:0 0 96px; }
+  #tripform .bix-button { margin-bottom:12px; }
+  #tripform .hint { color:var(--bix-text-faint, #6c7086); font-size:0.85rem; margin:0; }
+  #tripform .err { color:var(--bix-danger, #f38ba8); }
 
   .searches { margin:16px 0 6px; }
-  .searches .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.07em;
-                   color:var(--overlay1); margin-bottom:6px; }
-  .srch { display:flex; gap:14px; align-items:center; flex-wrap:wrap;
-          padding:8px 10px; border:1px solid var(--surface0); border-radius:6px;
-          margin-bottom:6px; cursor:pointer; font-size:13px; }
-  .srch:hover { border-color:var(--surface2); }
-  .srch[aria-pressed="true"] { background:var(--mantle); border-color:var(--surface1); }
-  .srch .pl { font-weight:600; }
-  .srch .meta { color:var(--overlay1); font-size:12px; }
+  .searches .bix-label { margin-bottom:6px; }
+  .searches .srch { flex-wrap:wrap; justify-content:flex-start; gap:4px 14px; cursor:pointer; padding:10px 8px; }
+  .srch:hover { background:var(--bix-bg-sunken, #181825); }
+  .srch[aria-pressed="true"] { background:var(--bix-bg-sunken, #181825); }
+  .srch .pl { color:var(--bix-text, #cdd6f4); }
+  .srch .meta { color:var(--bix-text-muted, #7f849c); font-size:0.85rem; }
   .srch .acts { margin-left:auto; display:flex; gap:6px; }
   .srch:not([aria-pressed="true"]) .acts { display:none; }
 
-  #tripform { display:none; border:1px solid var(--surface0); border-radius:6px;
-              background:var(--mantle); padding:12px 14px; margin:16px 0;
-              font-size:13px; }
-  #tripform.open { display:block; }
-  #tripform form { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
-  #tripform label { display:flex; flex-direction:column; gap:3px; font-size:11px;
-                    text-transform:uppercase; letter-spacing:.07em; color:var(--overlay1); }
-  #tripform input { background:var(--bg); color:var(--text); font:inherit;
-                    font-size:13px; border:1px solid var(--surface1); border-radius:6px;
-                    padding:5px 8px; text-transform:none; letter-spacing:0; }
-  #tripform input[name=place] { width:180px; } #tripform input[name=radius_mi] { width:70px; }
-  #tripform .hint { color:var(--overlay0); font-size:12px; margin-top:8px; }
-  #tripform .err { color:var(--red); }
-  .btn:disabled { opacity:.5; cursor:wait; }
+  .bix-table { table-layout:fixed; margin-top:6px; }
+  .bix-table th { white-space:nowrap; }
+  th.c-when { width:150px; } th.c-art { width:23%; }
+  th.c-role { width:222px; } th.c-act { width:110px; }
+  .bix-table td { vertical-align:middle; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  td.dt { color:var(--bix-text-muted, #7f849c); font-size:0.85rem; }
+  td.c { color:var(--bix-text-soft, #a6adc8); }
+  td.c .city { color:var(--bix-text-faint, #6c7086); }
+  .bix-table .grprow td { padding:26px 0 7px; border-bottom:0; }
+  .bix-table tbody tr.grprow:first-child td { padding-top:10px; }
 
-  footer { margin-top:40px; padding-top:14px; border-top:1px solid var(--surface0);
-           color:var(--overlay0); font-size:12px; line-height:1.7; }
-  footer a { color:var(--overlay1); }
-  @media (max-width:640px) {
+  .tag { font-size:0.68rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--bix-text-soft, #a6adc8);
+         border:1px solid var(--bix-border-strong, #45475a); padding:1px 6px; border-radius:6px; display:inline-block; }
+  .det { color:var(--bix-text-soft, #a6adc8); font-size:0.85rem; }
+  .more { color:var(--bix-text-faint, #6c7086); font-size:0.8rem; cursor:help;
+          border-bottom:1px dotted var(--bix-border-strong, #45475a); }
+  .more:hover, .more:focus { color:var(--bix-accent, #fab387); border-bottom-color:var(--bix-accent, #fab387); outline:none; }
+  .lnk { font-size:0.85rem; white-space:nowrap; color:var(--bix-text, #cdd6f4);
+         text-decoration:underline; text-decoration-color:var(--bix-accent, #fab387); text-underline-offset:0.18em; }
+  .lnk:hover { color:var(--bix-accent, #fab387); }
+  /* A bare venue homepage is not an event page — don't dress it as one. */
+  .lnk.weak { color:var(--bix-text-muted, #7f849c); text-decoration-color:var(--bix-border-strong, #45475a); }
+  .past { opacity:.4; }
+  .cancelled td.nm { text-decoration:line-through; }
+  td.nm .bix-status { font-size:0.75rem; margin-left:8px; vertical-align:1px; }
+
+  #pop { position:absolute; z-index:50; background:var(--bix-bg-sunken, #181825);
+         border:1px solid var(--bix-border-strong, #45475a); border-radius:8px; padding:10px 12px;
+         font-size:0.85rem; pointer-events:none; max-width:340px; }
+  #pop .ph { margin-bottom:7px; }
+  #pop .pr { display:grid; grid-template-columns:82px 1fr; gap:10px; padding:3px 0; white-space:nowrap; }
+  #pop .pd { color:var(--bix-accent, #fab387); }
+  #pop .pv { color:var(--bix-text-soft, #a6adc8); overflow:hidden; text-overflow:ellipsis; }
+  #pop .pc { color:var(--bix-text-faint, #6c7086); }
+
+  footer { margin-top:40px; padding-top:14px; border-top:1px solid var(--bix-border, #313244);
+           color:var(--bix-text-faint, #6c7086); font-size:0.8rem; }
+  footer a { color:var(--bix-text-muted, #7f849c); }
+  @media (max-width:899px) {
     th.c-role, td.rl { display:none; }
-    th.c-when { width:96px; }
-    th.c-art { width:40%; }
+    /* Phones: each show is a small block (date, artist, venue) with its
+       tickets link on the right, instead of five squeezed columns. */
+    .bix-table, .bix-table tbody { display:block; }
+    .bix-table thead { display:none; }
+    .bix-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 12px;
+                    padding:10px 0; border-bottom:1px solid var(--bix-border, #313244); }
+    .bix-table tr.grprow { display:block; border-bottom:0; padding:0; }
+    .bix-table td { display:block; padding:0; border:0; white-space:normal; overflow-wrap:anywhere; }
+    .bix-table td.rl { display:none; }
+    .bix-table td.dt { grid-column:1; }
+    .bix-table td.nm, .bix-table td.c { grid-column:1; }
+    .bix-table td.acts { grid-column:2; grid-row:1 / span 3; align-self:center; }
   }
 </style>
 </head>
-<body><div class="wrap">
+<body><div class="bix-page">
 
-<header>
-  <h1>{{ title }}</h1>
-  <div class="lede" id="lede"></div>
-  <div class="status">
+<header class="bix-head">
+  <nav class="bix-site" aria-label="Breadcrumb"><a href="https://bix.computer/">bix.computer</a><span class="sep">/</span><span aria-current="page">tours</span></nav>
+  <div class="bix-actions"><button class="bix-button ghost small" id="tripbtn" aria-expanded="false">+ Trip</button></div>
+</header>
+<h1 class="bix-title bix-h1">{{ title }}<i class="bix-dot">.</i></h1>
+<main class="bix-main">
+  <p class="lede" id="lede"></p>
+  <p class="status">
     Last sync {{ synced[:16].replace('T',' ') if synced else 'never' }} ·
     <a href="https://data.jambase.com/account/usage" rel="noopener"
        title="Open the JamBase usage dashboard">{% if quota.quota is none -%}
@@ -158,42 +124,39 @@
       {{ quota.used }} of {{ '{:,}'.format(quota.quota) }} API calls used · {{ quota.remaining }} left
       {%- endif %}{% if quota_resets %} · resets {{ quota_resets }}{% endif %}
       {%- if quota.source != 'jambase' %} (estimated){% endif %}</a>
+  </p>
+
+{% if charging %}<div class="bix-notice"><span class="bix-status" data-s="err"><b>JamBase is charging.</b></span> {{ charging }}</div>{% endif %}
+{% if paused_reason %}<div class="bix-notice"><span class="bix-status" data-s="warn"><b>Sync paused.</b></span> {{ paused_reason }}</div>{% endif %}
+{% if stale %}<div class="bix-notice"><span class="bix-status" data-s="warn"><b>Data may be stale</b></span> — last successful sync {{ synced[:10] }}.</div>{% endif %}
+{% if pending %}<div class="bix-notice">{{ pending }} artist {{ 'match needs' if pending == 1 else 'matches need' }} review before {{ 'their' }} shows appear here. <a href="/review">Review</a>.</div>{% endif %}
+
+  <div id="tripform" class="bix-panel">
+    <form id="tf">
+      <label class="bix-field place"><span class="bix-label">City</span><input class="bix-input" name="place" placeholder="Boston, MA" required></label>
+      <label class="bix-field day"><span class="bix-label">From</span><input class="bix-input" name="date_from" type="date" required></label>
+      <label class="bix-field day"><span class="bix-label">To</span><input class="bix-input" name="date_to" type="date" required></label>
+      <label class="bix-field miles"><span class="bix-label">Miles</span><input class="bix-input" name="radius_mi" type="number" min="1" max="150" value="{{ trip_radius }}"></label>
+      <button class="bix-button" type="submit">Search</button>
+    </form>
+    <p class="hint" id="tfmsg">Uses 2–4 API calls ({{ quota.remaining if quota.remaining is not none else 'unlimited' }} left). Add “, ST” to pick the right city — Portland, ME vs Portland, OR.</p>
   </div>
-</header>
 
-<div class="bar">
-  <div class="grp"><span class="lbl">Region</span>
-    <div id="rtabs" style="display:flex;gap:6px;flex-wrap:wrap"></div>
-    <span class="sep"></span>
-    <div id="ttabs" style="display:flex;gap:6px;flex-wrap:wrap"></div>
-    <button class="btn" id="tripbtn" aria-expanded="false">+ Trip</button></div>
-  <div class="grp"><span class="lbl">Sort</span>
-    <div id="stabs" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
-</div>
+  <div class="regions" aria-label="Region">
+    <div id="rtabs" class="bix-tabs"></div>
+    <div id="ttabs" class="bix-tabs"></div>
+  </div>
+  <div class="sortbar"><span class="bix-label">Sort</span><div id="stabs"></div></div>
 
-{% if charging %}<div class="note warn"><b>! JamBase is charging.</b> {{ charging }}</div>{% endif %}
-{% if paused_reason %}<div class="note warn"><b>Sync paused.</b> {{ paused_reason }}</div>{% endif %}
-{% if stale %}<div class="note warn"><b>Data may be stale</b> — last successful sync {{ synced[:10] }}.</div>{% endif %}
-{% if pending %}<div class="note">{{ pending }} artist {{ 'match needs' if pending == 1 else 'matches need' }} review before {{ 'their' }} shows appear here. <a href="/review">Review</a>.</div>{% endif %}
+  <div id="searches" class="searches" hidden></div>
 
-<div id="tripform">
-  <form id="tf">
-    <label>City<input name="place" placeholder="Boston, MA" required></label>
-    <label>From<input name="date_from" type="date" required></label>
-    <label>To<input name="date_to" type="date" required></label>
-    <label>Miles<input name="radius_mi" type="number" min="1" max="150" value="{{ trip_radius }}"></label>
-    <button class="btn" type="submit">Search</button>
-  </form>
-  <div class="hint" id="tfmsg">Uses 2–4 API calls ({{ quota.remaining if quota.remaining is not none else 'unlimited' }} left). Add “, ST” to pick the right city — Portland, ME vs Portland, OR.</div>
-</div>
-<div id="searches" class="searches" hidden></div>
+  <noscript><div class="bix-notice">This page needs JavaScript for the region filter and sorting.</div></noscript>
+  <div id="out"></div>
 
-<noscript><div class="note">This page needs JavaScript for the region filter and sorting.</div></noscript>
-<div id="out"></div>
-
-<footer>
-  Concert data from <a href="https://www.jambase.com" rel="noopener">JamBase</a>
-</footer>
+  <footer>
+    Concert data from <a href="https://www.jambase.com" rel="noopener">JamBase</a>
+  </footer>
+</main>
 </div>
 
 <script>
@@ -283,10 +246,10 @@ function rowHtml(r) {
       ` tabindex="0" role="button" aria-label="${r.other_shows} more dates">+${r.other_shows}</span>`
     : "";
   let badge = "";
-  if (r.status === "cancelled")   badge = '<span class="badge bad">cancelled</span>';
-  else if (r.status === "postponed")   badge = '<span class="badge">postponed</span>';
-  else if (r.status === "rescheduled") badge = '<span class="badge">rescheduled</span>';
-  if (r.possible) badge += '<span class="badge maybe" title="Name match only — not confirmed as your artist">possible</span>';
+  if (r.status === "cancelled")   badge = '<span class="bix-status" data-s="err">cancelled</span>';
+  else if (r.status === "postponed")   badge = '<span class="bix-status" data-s="warn">postponed</span>';
+  else if (r.status === "rescheduled") badge = '<span class="bix-status" data-s="warn">rescheduled</span>';
+  if (r.possible) badge += '<span class="bix-status" data-s="idle" title="Name match only — not confirmed as your artist">possible</span>';
   return `<tr class="${cls.trim()}">
     <td class="dt">${esc(when)}</td>
     <td class="nm">${esc(r.artist)}${more}${badge}</td>
@@ -304,14 +267,14 @@ function renderSearches() {
   const el = document.getElementById("searches");
   if (!isTrip()) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<div class="lbl">Searches</div>` + tripsHere().map(t =>
-    `<div class="srch" data-id="${t.id}" aria-pressed="${t.id === search}" tabindex="0" role="button">` +
+  el.innerHTML = `<div class="bix-label">Searches</div><div class="bix-list">` + tripsHere().map(t =>
+    `<div class="srch bix-row" data-id="${t.id}" aria-pressed="${t.id === search}" tabindex="0" role="button">` +
     `<span class="pl">${esc(t.place)}</span>` +
     `<span class="meta">${esc(fmtDay(t.date_from))} – ${esc(fmtDay(t.date_to))} · ${t.radius_mi} mi</span>` +
     `<span class="meta">${t.results.length} artist${t.results.length === 1 ? "" : "s"} · ${t.events_seen} shows searched</span>` +
     `<span class="meta">updated ${esc(t.fetched_at.slice(0,16).replace("T"," "))} UTC</span>` +
-    `<span class="acts"><button class="btn" data-act="update">Update</button>` +
-    `<button class="btn" data-act="delete">Delete</button></span></div>`).join("");
+    `<span class="acts"><button class="bix-button ghost small" data-act="update">Update</button>` +
+    `<button class="bix-button danger small" data-act="delete">Delete</button></span></div>`).join("") + `</div>`;
 }
 
 async function tripPost(url, body) {
@@ -350,10 +313,10 @@ function render() {
     cur.rows.push(r);
   }
   document.getElementById("out").innerHTML =
-    `<table><thead><tr><th class="c-when">When</th><th class="c-art">Artist</th>` +
+    `<table class="bix-table"><thead><tr><th class="c-when">When</th><th class="c-art">Artist</th>` +
     `<th class="c-role">Role</th><th class="c-ven">Venue</th>` +
     `<th class="c-act">Tickets</th></tr></thead><tbody>` +
-    groups.map(g => `<tr class="grprow"><td colspan="5">${esc(g.label)}</td></tr>` +
+    groups.map(g => `<tr class="grprow"><td class="bix-label" colspan="5">${esc(g.label)}</td></tr>` +
                     g.rows.map(rowHtml).join("")).join("") +
     `</tbody></table>`;
   const t = curSearch();
@@ -373,7 +336,7 @@ function showPop(el) {
   if (!others.length) return;
   pop = document.createElement("div");
   pop.id = "pop";
-  pop.innerHTML = `<div class="ph">${others.length} more date${others.length>1?"s":""}</div>` +
+  pop.innerHTML = `<div class="ph bix-label">${others.length} more date${others.length>1?"s":""}</div>` +
     others.map(s => `<div class="pr"><span class="pd">${esc(s.day)}</span>` +
       `<span class="pv">${esc(s.venue||"")} <span class="pc">${esc(s.city||"")}</span></span></div>`).join("");
   document.body.appendChild(pop);
@@ -402,7 +365,7 @@ function syncPressed() {
 function tabs(id, items, get, set) {
   const el = document.getElementById(id);
   el.innerHTML = items.map(([label, key]) =>
-    `<button class="btn" data-k="${esc(key)}" aria-pressed="${get()===key}">${label}</button>`).join("");
+    `<button class="${id === "stabs" ? "bix-button ghost small" : ""}" data-k="${esc(key)}" aria-pressed="${get()===key}">${label}</button>`).join("");
   el.onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     set(b.dataset.k);
