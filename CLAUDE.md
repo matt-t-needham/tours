@@ -20,7 +20,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest==8.3.4
 
 # API cost per command (JamBase quota is 1,000 calls/month)
 .venv/bin/python -m cli plex-sync --mbids  # 0 calls
-.venv/bin/python -m cli jambase-sync       # ~45 calls (all three metros)
+.venv/bin/python -m cli jambase-sync       # ~31 calls (all three metros)
 .venv/bin/python -m cli match              # 0
 .venv/bin/python -m cli quota              # free; exits 1 if JamBase is charging
 .venv/bin/python -m cli trip add "Boston, MA" 2026-11-10 2026-11-15  # ~3
@@ -33,7 +33,7 @@ cd /home/matt/apps/bix-infra && docker compose build tours && docker compose up 
 ## Cron (host crontab, logs to `bix-infra/logs/tours/cron.log`)
 
 `plex-sync` daily 06:10, `quota` 06:15, `jambase-sync` **every two days** 06:20
-(`*/2`: at most 16 runs ≈ 720 calls/month against the 1,000 quota), `match`
+(`*/2`: at most 16 runs ≈ 500 calls/month against the 1,000 quota), `match`
 06:30, digests Mon 06:40 (`new`) and Thu 06:40 (`portland`). 06:xx because
 03:50–05:10 is congested by the log dump, the 04:00 recreate, rage jobs and
 log review.
