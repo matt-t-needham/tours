@@ -69,5 +69,8 @@ log review.
 - **Digests are written once, never recomputed:** rss_feed's guids derive from
   kind + date, so changing content behind a guid makes readers re-show items.
   Bodies are HTML in RSS descriptions, so every name is `html.escape`d.
+- **Trip cities come from `cities.tsv`** (GeoNames, US/CA/AU, regenerate with
+  `build_cities.py`; don't hand-edit). An unknown or ambiguous city is refused
+  before any JamBase call, and the state/province always goes to JamBase.
 - **Festivals match many artists:** `render.collect` groups by event.
 - **No tour names:** JamBase has no such field; setlist.fm was declined.

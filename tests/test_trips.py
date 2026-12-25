@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+import cities
 import db
 import trips
 from tests.test_events import EVENT
@@ -57,12 +58,6 @@ class FakeClient:
             yield {"events": page}
 
 
-def test_parse_place_reads_a_state_suffix():
-    assert trips.parse_place("Portland, me") == ("Portland", "US-ME")
-    assert trips.parse_place("  Boston  ") == ("Boston", None)
-    assert trips.parse_place("Washington, DC") == ("Washington", "US-DC")
-
-
 def test_region_is_the_metro_without_area():
     assert trips.region_label("Boston Area", "Cambridge") == "Boston"
     assert trips.region_label(None, "Marfa") == "Marfa"
@@ -75,7 +70,7 @@ def test_create_stores_only_matched_shows(conn):
     tid = trips.create(conn, client, "Cambridge, MA", "2026-11-10", "2026-11-15",
                        today="2026-10-05")
     t = trips.get(conn, tid)
-    assert (t["region"], t["place"], t["events_seen"], t["calls"]) == ("Boston", "Cambridge, US-MA", 2, 2)
+    assert (t["region"], t["place"], t["events_seen"], t["calls"]) == ("Boston", "Cambridge, MA", 2, 2)
     assert [r["artist"] for r in t["results"]] == ["Arlo Parks"]
     assert t["results"][0]["possible"] is False
     # The state went to JamBase, and the event search used the resolved point.
@@ -87,13 +82,16 @@ def test_create_stores_only_matched_shows(conn):
     assert conn.execute("SELECT COUNT(*) FROM artist_link").fetchone()[0] == 0
 
 
-def test_busiest_city_wins_without_a_state(conn):
-    maine = dict(CITY, name="Portland", **{"x-numUpcomingEvents": 5},
-                 address={"addressRegion": "US-ME"})
-    oregon = dict(CITY, name="Portland", **{"x-numUpcomingEvents": 900},
-                  address={"addressRegion": "US-OR"})
-    got = trips.resolve_city(FakeClient(conn, cities=[maine, oregon]), "Portland")
-    assert got["place"] == "Portland, US-OR"
+def test_exact_name_beats_a_busier_near_match_abroad(conn):
+    # Shapes as JamBase returned them for Sydney, AU-NSW (2026-10-27): no metro.
+    sydney = dict(CITY, name="Sydney", **{"x-numUpcomingEvents": 208},
+                  address={"addressRegion": "AU-NSW", "addressCountry": "AU"},
+                  containedInPlace=None)
+    park = dict(sydney, name="Sydney Olympic Park", **{"x-numUpcomingEvents": 900})
+    client = FakeClient(conn, cities=[park, sydney])
+    got = trips.resolve_city(client, cities.lookup("Sydney, NSW"))
+    assert client.requests[0][1]["geoStateIso"] == "AU-NSW"
+    assert (got["place"], got["region"]) == ("Sydney, NSW, Australia", "Sydney")
 
 
 def test_rejected_link_never_matches_and_pending_is_possible(conn):
@@ -158,3 +156,34 @@ def test_trip_routes_refuse_cross_site_requests(tmp_path, monkeypatch):
     assert r.status_code == 403
     r = client.post("/api/trips/1/delete", headers={"Sec-Fetch-Site": "same-origin"})
     assert r.status_code == 404  # allowed through; there's just no such search
+
+
+def test_unknown_city_fails_before_any_api_call(conn):
+    client = FakeClient(conn, pages=[[]])
+    with pytest.raises(trips.TripError, match="no city called 'Bostonn'"):
+        trips.create(conn, client, "Bostonn, MA", "2026-11-10", "2026-11-15", today="2026-10-05")
+    assert client.requests == []
+    assert trips.db_calls(conn) == 0
+
+
+def test_trip_city_is_canonicalised_before_jambase_sees_it(conn):
+    client = FakeClient(conn, pages=[[]])
+    tid = trips.create(conn, client, "cambridge,ma", "2026-11-10", "2026-11-15", today="2026-10-05")
+    assert client.requests[0] == ("geographies/cities",
+                                  {"geoCityName": "Cambridge", "perPage": 20, "geoStateIso": "US-MA"})
+    assert trips.get(conn, tid)["query"] == "Cambridge, MA"
+
+
+def test_trip_route_refuses_an_unknown_city_without_touching_jambase(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+
+    def no_spend(fn):
+        raise AssertionError("an unknown city reached the quota-spending path")
+    monkeypatch.setattr(main, "_spend", no_spend)
+    client = TestClient(main.app)
+    r = client.post("/api/trips", json={"place": "Portland", "date_from": "2026-11-10",
+                                        "date_to": "2026-11-15"})
+    assert r.status_code == 400
+    assert "pick one" in r.json()["detail"]
+    assert client.get("/api/cities", params={"q": "seatt"}).json()["cities"][0] == "Seattle, WA"

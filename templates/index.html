@@ -40,6 +40,10 @@
   #tripform .bix-button { margin-bottom:12px; }
   #tripform .hint { color:var(--bix-text-faint, #6c7086); font-size:0.85rem; margin:0; }
   #tripform .err { color:var(--bix-danger, #f38ba8); }
+  #tripform .city { position:relative; display:flex; }
+  #tripform .city .bix-input { flex:1; padding-right:28px; }
+  #tripform .nomatch { position:absolute; right:10px; top:50%; transform:translateY(-50%);
+                       color:var(--bix-danger, #f38ba8); font-weight:600; pointer-events:none; }
 
   .searches { margin:16px 0 6px; }
   .searches .bix-label { margin-bottom:6px; }
@@ -133,13 +137,14 @@
 
   <div id="tripform" class="bix-panel">
     <form id="tf">
-      <label class="bix-field place"><span class="bix-label">City</span><input class="bix-input" name="place" placeholder="Boston, MA" required></label>
+      <label class="bix-field place"><span class="bix-label">City</span><span class="city"><input class="bix-input" name="place" placeholder="Boston, MA" list="citylist" autocomplete="off" required><span class="nomatch" id="cityx" role="img" aria-label="No matching city" title="No matching city" hidden>✕</span></span></label>
+      <datalist id="citylist"></datalist>
       <label class="bix-field day"><span class="bix-label">From</span><input class="bix-input" name="date_from" type="date" required></label>
       <label class="bix-field day"><span class="bix-label">To</span><input class="bix-input" name="date_to" type="date" required></label>
       <label class="bix-field miles"><span class="bix-label">Miles</span><input class="bix-input" name="radius_mi" type="number" min="1" max="150" value="{{ trip_radius }}"></label>
       <button class="bix-button" type="submit">Search</button>
     </form>
-    <p class="hint" id="tfmsg">Uses 2–4 API calls ({{ quota.remaining if quota.remaining is not none else 'unlimited' }} left). Add “, ST” to pick the right city — Portland, ME vs Portland, OR.</p>
+    <p class="hint" id="tfmsg">Uses 2–4 API calls ({{ quota.remaining if quota.remaining is not none else 'unlimited' }} left). Pick a city from the suggestions — US, Canada or Australia.</p>
   </div>
 
   <div class="regions" aria-label="Region">
@@ -397,6 +402,35 @@ tb.onclick = () => {
   tb.setAttribute("aria-expanded", String(open));
   if (open) tfp.querySelector("input[name=place]").focus();
 };
+// City autocomplete from the local index (/api/cities costs no quota). With
+// nothing matching, a ✗ shows and the field is marked invalid so Search
+// refuses to submit.
+const place = tfp.querySelector("input[name=place]"), cityList = document.getElementById("citylist");
+const cityX = document.getElementById("cityx"), tfHint = document.getElementById("tfmsg").textContent;
+let citySeq = 0, cityTimer;
+place.addEventListener("input", () => {
+  clearTimeout(cityTimer);
+  cityTimer = setTimeout(async () => {
+    const q = place.value.trim(), seq = ++citySeq, msg = document.getElementById("tfmsg");
+    if (q.length < 2) {
+      cityList.replaceChildren(); place.setCustomValidity(""); cityX.hidden = true; return;
+    }
+    let found;
+    try {
+      const res = await fetch("/api/cities?q=" + encodeURIComponent(q));
+      if (!res.ok) throw new Error(`city lookup failed (${res.status})`);
+      found = (await res.json()).cities;
+    } catch (err) {
+      if (seq === citySeq) { msg.className = "hint err"; msg.textContent = err.message; }
+      return;
+    }
+    if (seq !== citySeq) return;   // a newer keystroke's answer wins
+    cityList.replaceChildren(...found.map(c => Object.assign(document.createElement("option"), {value: c})));
+    place.setCustomValidity(found.length ? "" : "No matching city");
+    cityX.hidden = found.length > 0;
+    msg.className = "hint"; msg.textContent = tfHint;   // clears an earlier lookup failure
+  }, 120);
+});
 document.getElementById("tf").addEventListener("submit", async e => {
   e.preventDefault();
   const f = new FormData(e.target), btn = e.target.querySelector("button");
