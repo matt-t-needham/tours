@@ -21,6 +21,7 @@ import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 
+import cities
 import config
 import db
 import events
@@ -30,24 +31,8 @@ import render
 
 log = logging.getLogger("tour_tracker.trips")
 
-_STATE_SUFFIX = re.compile(r"^(.*?),\s*([A-Za-z]{2})$")
-
-
 class TripError(ValueError):
     pass
-
-
-def parse_place(text: str) -> tuple[str, str | None]:
-    """'Boston, MA' -> ('Boston', 'US-MA'); 'Boston' -> ('Boston', None).
-
-    A state matters: there are two Portlands (and jambase:53 "Portland Area"
-    is Maine), so without one the busiest match wins.
-    """
-    text = " ".join((text or "").split())
-    m = _STATE_SUFFIX.match(text)
-    if m:
-        return m.group(1).strip(), f"US-{m.group(2).upper()}"
-    return text, None
 
 
 def region_label(metro_name: str | None, city: str) -> str:
@@ -57,29 +42,36 @@ def region_label(metro_name: str | None, city: str) -> str:
     return city
 
 
-def resolve_city(client, query: str) -> dict:
-    name, state = parse_place(query)
-    if not name:
-        raise TripError("enter a city, e.g. 'Boston, MA'")
-    params = {"geoCityName": name, "perPage": 20}
-    if state:
-        params["geoStateIso"] = state
-    cities = client.get("geographies/cities", params).get("cities") or []
-    exact = [c for c in cities if (c.get("name") or "").lower() == name.lower()]
-    pool = exact or cities
+def check_place(query: str) -> cities.City:
+    """The city from the local index — no API call, so an unknown or
+    ambiguous city fails before any quota is spent."""
+    try:
+        return cities.lookup(query)
+    except cities.UnknownCity as exc:
+        raise TripError(str(exc)) from exc
+
+
+def resolve_city(client, city: cities.City) -> dict:
+    """JamBase's coordinates and metro for a city from the local index.
+
+    The state/province always goes along: there are two Portlands (and
+    jambase:53 "Portland Area" is Maine). Among same-region results the exact
+    name wins over e.g. "Sydney Olympic Park", then the busiest.
+    """
+    params = {"geoCityName": city.name, "geoStateIso": city.state_iso, "perPage": 20}
+    found = client.get("geographies/cities", params).get("cities") or []
+    exact = [c for c in found if cities.normalise(c.get("name") or "") == city.key]
+    pool = exact or found
     if not pool:
-        raise TripError(f"JamBase has no city called {query!r}")
+        raise TripError(f"JamBase has no city called {city.label!r}")
     best = max(pool, key=lambda c: c.get("x-numUpcomingEvents") or 0)
     lat, lon = events.geo_of(best)
     if lat is None or lon is None:
         raise TripError(f"JamBase gave no coordinates for {best.get('name')!r}")
     metro = best.get("containedInPlace") or {}
-    region = events.coerce_code((best.get("address") or {}).get("addressRegion"))
-    city = best.get("name") or name
     return {
-        "city": city,
-        "place": f"{city}, {region}" if region else city,
-        "region": region_label(metro.get("name"), city),
+        "place": city.label,
+        "region": region_label(metro.get("name"), best.get("name") or city.name),
         "lat": lat,
         "lon": lon,
     }
@@ -177,8 +169,9 @@ def create(conn, client, query: str, date_from: str, date_to: str,
     radius_mi = int(radius_mi or config.TRIP_RADIUS_MI)
     if not 1 <= radius_mi <= 150:
         raise TripError("radius must be 1–150 miles")
+    city = check_place(query)
     before = db_calls(conn)
-    where = resolve_city(client, query)
+    where = resolve_city(client, city)
     results, seen = _fetch(conn, client, where["lat"], where["lon"], radius_mi,
                            date_from, date_to)
     now = db.now()
@@ -186,7 +179,7 @@ def create(conn, client, query: str, date_from: str, date_to: str,
         "INSERT INTO trip_search (region, query, place, lat, lon, radius_mi, date_from,"
         " date_to, created_at, fetched_at, events_seen, calls, results)"
         " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (where["region"], query.strip(), where["place"], where["lat"], where["lon"],
+        (where["region"], city.label, where["place"], where["lat"], where["lon"],
          radius_mi, date_from, date_to, now, now, seen, db_calls(conn) - before,
          json.dumps(results)))
     conn.commit()

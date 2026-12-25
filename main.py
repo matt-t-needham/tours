@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
+import cities
 import config
 import db
 import jambase
@@ -131,11 +132,22 @@ def _spend(fn):
 
 
 # Plain `def`: these block on JamBase, so FastAPI runs them in its threadpool.
+@app.get("/api/cities")
+async def api_cities(q: str = ""):
+    """Trip-form autocomplete, from the local index (costs no quota)."""
+    return {"cities": cities.suggest(q)}
+
+
 @app.post("/api/trips")
 def api_trip_create(t: TripIn, request: Request):
     _same_origin(request)
+    # Checked before _spend so an unknown city doesn't even refresh the quota.
+    try:
+        place = trips.check_place(t.place)
+    except trips.TripError as exc:
+        raise HTTPException(400, str(exc))
     tid = _spend(lambda conn, client: trips.create(
-        conn, client, t.place, t.date_from, t.date_to, t.radius_mi))
+        conn, client, place, t.date_from, t.date_to, t.radius_mi))
     return {"ok": True, "id": tid}
 
 
